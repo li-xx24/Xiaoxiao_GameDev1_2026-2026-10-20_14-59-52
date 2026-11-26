@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using System;
+using System.IO;
+using System.Reflection;
 
-namespace UnityTechnologies.ParticlePack
-{
 [CustomEditor(typeof(Readme))]
 [InitializeOnLoad]
 public class ReadmeEditor : Editor {
 	
 	static string kShowedReadmeSessionStateName = "ReadmeEditor.showedReadme";
 	
-	static float kSpace = 16f;
+	static float kSpace = 15f;
 	
 	static ReadmeEditor()
 	{
@@ -26,28 +26,39 @@ public class ReadmeEditor : Editor {
 			var readme = SelectReadme();
 			SessionState.SetBool(kShowedReadmeSessionStateName, true);
 			
-			if (readme)
+			if (readme && !readme.loadedLayout)
+			{
+				LoadLayout();
 				readme.loadedLayout = true;
-		}
+			}
+		} 
 	}
-
-	[MenuItem("Tutorial/Show Tutorial Instructions")]
-	static Readme SelectReadme()
+	
+	static void LoadLayout()
 	{
-		// Other templates may ship their own "Readme" type, so only accept ours.
-		foreach (var id in AssetDatabase.FindAssets("Readme t:Readme"))
+		var assembly = typeof(EditorApplication).Assembly; 
+		var windowLayoutType = assembly.GetType("UnityEditor.WindowLayout", true);
+		var method = windowLayoutType.GetMethod("LoadWindowLayout", BindingFlags.Public | BindingFlags.Static);
+		method.Invoke(null, new object[]{Path.Combine(Application.dataPath, "»Readme/Layout.wlt"), false});
+	}
+	
+	[MenuItem("Help/Project Readme")]
+	static Readme SelectReadme() 
+	{
+		var ids = AssetDatabase.FindAssets("Readme t:Readme");
+		if (ids.Length == 1)
 		{
-			var readme = AssetDatabase.LoadMainAssetAtPath(AssetDatabase.GUIDToAssetPath(id)) as Readme;
-			if (readme == null)
-				continue;
-
-			Selection.objects = new UnityEngine.Object[]{readme};
-
-			return readme;
+			var readmeObject = AssetDatabase.LoadMainAssetAtPath(AssetDatabase.GUIDToAssetPath(ids[0]));
+			
+			Selection.objects = new UnityEngine.Object[]{readmeObject};
+			
+			return (Readme)readmeObject;
 		}
-
-		Debug.Log("Couldn't find a readme");
-		return null;
+		else
+		{
+			Debug.Log("Couldn't find a readme");
+			return null;
+		}
 	}
 	
 	protected override void OnHeaderGUI()
@@ -55,7 +66,7 @@ public class ReadmeEditor : Editor {
 		var readme = (Readme)target;
 		Init();
 		
-		var iconWidth = Mathf.Min(EditorGUIUtility.currentViewWidth/3f - 20f, 128f);
+		var iconWidth = Mathf.Min(EditorGUIUtility.currentViewWidth/3f - 20f, readme.iconMaxWidth);
 		
 		GUILayout.BeginHorizontal("In BigTitle");
 		{
@@ -82,6 +93,7 @@ public class ReadmeEditor : Editor {
 			}
 			if (!string.IsNullOrEmpty(section.linkText))
 			{
+				GUILayout.Space(kSpace / 2);
 				if (LinkLabel(new GUIContent(section.linkText)))
 				{
 					Application.OpenURL(section.url);
@@ -112,16 +124,16 @@ public class ReadmeEditor : Editor {
 			return;
 		m_BodyStyle = new GUIStyle(EditorStyles.label);
 		m_BodyStyle.wordWrap = true;
-		m_BodyStyle.fontSize = 14;
+		m_BodyStyle.fontSize = 12;
 		
 		m_TitleStyle = new GUIStyle(m_BodyStyle);
-		m_TitleStyle.fontSize = 26;
-		
+		m_TitleStyle.fontSize = 22;
+
 		m_HeadingStyle = new GUIStyle(m_BodyStyle);
-		m_HeadingStyle.fontSize = 18 ;
+		m_HeadingStyle.fontSize = 14;
+		m_HeadingStyle.fontStyle = FontStyle.Bold;
 		
 		m_LinkStyle = new GUIStyle(m_BodyStyle);
-		m_LinkStyle.wordWrap = false;
 		// Match selection color which works nicely for both light and dark skins
 		m_LinkStyle.normal.textColor = new Color (0x00/255f, 0x78/255f, 0xDA/255f, 1f);
 		m_LinkStyle.stretchWidth = false;
@@ -143,6 +155,5 @@ public class ReadmeEditor : Editor {
 
 		return GUI.Button (position, label, LinkStyle);
 	}
-}
 }
 
